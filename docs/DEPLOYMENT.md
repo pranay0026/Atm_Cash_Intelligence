@@ -1,0 +1,78 @@
+# Deployment Guide (Docker & Google Cloud Run)
+
+This service runs as a single lightweight container serving **both** the FastAPI backend and the Operations Console frontend on port `8080`.
+
+---
+
+## Current Cloud Run Deployment
+
+| Setting | Value |
+| --- | --- |
+| GCP Project ID | `ml-monitoring-pranay-2026` |
+| Service Name | `atm-cash-intelligence` |
+| Region | `asia-south1` (Mumbai) |
+| Access | Public (`--allow-unauthenticated`) |
+| Live URL | https://atm-cash-intelligence-80513703535.asia-south1.run.app |
+
+---
+
+## Prerequisites
+
+- [Google Cloud CLI (`gcloud`)](https://cloud.google.com/sdk/docs/install) authenticated (`gcloud auth login`)
+- Project selected:
+  ```powershell
+  gcloud config set project ml-monitoring-pranay-2026
+  gcloud config set run/region asia-south1
+  ```
+
+---
+
+## Deploy / Update Cloud Run
+
+Cloud Build builds the image from `Dockerfile` directly — no local Docker installation is required:
+
+```powershell
+gcloud run deploy atm-cash-intelligence `
+  --source . `
+  --region asia-south1 `
+  --project ml-monitoring-pranay-2026 `
+  --allow-unauthenticated
+```
+
+### What Is Included in the Container
+
+Per `Dockerfile` and `.dockerignore`:
+- `requirements.txt` (installed with `--no-cache-dir`)
+- `src/` (FastAPI API + prediction wrapper + replenishment engine)
+- `frontend/` (HTML shell, CSS, JS, and `sample_data.json`)
+- `models/final_xgboost.joblib` (deployed model artifact only)
+
+Excluded to keep the container small and fast: `venv/`, `data/`, `reports/`, `notebooks/`, `.git/`, tests, and logs.
+
+---
+
+## Post-Deployment Verification
+
+```powershell
+# 1. Health check
+curl https://atm-cash-intelligence-80513703535.asia-south1.run.app/health
+
+# 2. Sample ATM payload
+curl https://atm-cash-intelligence-80513703535.asia-south1.run.app/api/sample-atm
+
+# 3. Verified insights payload
+curl https://atm-cash-intelligence-80513703535.asia-south1.run.app/api/insights
+```
+
+Open https://atm-cash-intelligence-80513703535.asia-south1.run.app/ in a browser to verify the Operations Console loads cleanly and predictions return immediately.
+
+---
+
+## Operational Notes
+
+- **Scaling & Cost:** Cloud Run scales to zero when idle and incurs no extra database cost because ATM profiles and daily logs persist client-side in `localStorage` with JSON/CSV export and import.
+- **Cold Starts:** First request after idle loads `models/final_xgboost.joblib` (~352 KB) during FastAPI lifespan startup.
+- **Logs:**
+  ```powershell
+  gcloud run services logs read atm-cash-intelligence --region asia-south1 --project ml-monitoring-pranay-2026 --limit 50
+  ```

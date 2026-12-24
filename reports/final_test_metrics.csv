@@ -1,0 +1,2 @@
+model,test_samples,mae,rmse,wape_percent,baseline_mae_common_dates,model_mae_common_dates,improvement_percent
+Tuned XGBoost,245,156948.765625,207025.47831607587,26.169877345015447,178310.9931972789,156948.765625,11.980319995550841

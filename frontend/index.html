@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ATM Cash Intelligence — Operations Console</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">₹</div>
+        <div>
+          <div class="brand-title">ATM Cash Intel</div>
+          <div class="brand-subtitle">Operations Console</div>
+        </div>
+      </div>
+
+      <nav class="nav" aria-label="Main navigation">
+        <button class="nav-item active" data-view="overview" type="button">
+          <span class="nav-icon" aria-hidden="true">⊞</span>
+          <span>Fleet Overview</span>
+        </button>
+        <button class="nav-item" data-view="predict" type="button">
+          <span class="nav-icon" aria-hidden="true">◷</span>
+          <span>Daily Prediction</span>
+        </button>
+        <button class="nav-item" data-view="history" type="button">
+          <span class="nav-icon" aria-hidden="true">▤</span>
+          <span>Withdrawal Log</span>
+        </button>
+        <button class="nav-item" data-view="register" type="button">
+          <span class="nav-icon" aria-hidden="true">＋</span>
+          <span>Mount / Edit ATM</span>
+        </button>
+        <button class="nav-item" data-view="insights" type="button">
+          <span class="nav-icon" aria-hidden="true">◔</span>
+          <span>Accuracy & Guide</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="health-pill" id="health-pill">
+          <span class="dot"></span>
+          <span id="health-text">Connecting...</span>
+        </div>
+
+        <div class="backup-actions">
+          <button class="btn-ghost-light" id="export-all-btn" type="button">Export Backup</button>
+          <button class="btn-ghost-light" id="import-all-btn" type="button">Import Backup</button>
+          <input type="file" id="import-all-file" accept=".json" hidden />
+        </div>
+
+        <a class="api-doc-link" href="/docs" target="_blank" rel="noopener">Developer API Docs ↗</a>
+      </div>
+    </aside>
+
+    <!-- Mobile Backdrop -->
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+    <!-- Main Content -->
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="menu-toggle" id="menu-toggle" type="button" aria-label="Toggle menu">☰</button>
+          <div>
+            <h1 id="page-title">Fleet Overview</h1>
+            <p id="page-subtitle">Monitor mounted ATMs, daily cash demand, and refill status</p>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <label class="atm-switcher-label" for="global-atm-select">Active ATM</label>
+          <select id="global-atm-select" class="atm-select" aria-label="Select active ATM"></select>
+          <button class="btn btn-primary btn-sm" id="quick-mount-btn" type="button">+ Mount ATM</button>
+        </div>
+      </header>
+
+      <main class="content">
+        <!-- VIEW 1: FLEET OVERVIEW -->
+        <section id="view-overview" class="view active">
+          <div class="kpi-grid" id="overview-kpis"></div>
+
+          <div class="section-header">
+            <div>
+              <h2>Mounted ATMs</h2>
+              <p class="muted">Select any ATM to run today's cash demand forecast or record daily withdrawals.</p>
+            </div>
+            <button class="btn btn-secondary btn-sm" id="refresh-fleet-btn" type="button">Refresh Predictions</button>
+          </div>
+
+          <div class="atm-grid" id="fleet-cards"></div>
+
+          <div class="card info-strip">
+            <div>
+              <h3>How it works in 3 simple steps</h3>
+              <p class="muted">No technical setup needed — the system learns automatically as you record daily totals.</p>
+            </div>
+            <div class="steps-row">
+              <div class="step-box">
+                <span class="step-num">1</span>
+                <div>
+                  <strong>Mount your ATM</strong>
+                  <span>Enter ATM name, location, cash capacity, and current balance.</span>
+                </div>
+              </div>
+              <div class="step-box">
+                <span class="step-num">2</span>
+                <div>
+                  <strong>Log daily cash out</strong>
+                  <span>Record the total amount withdrawn each day (or import CSV).</span>
+                </div>
+              </div>
+              <div class="step-box">
+                <span class="step-num">3</span>
+                <div>
+                  <strong>Get refill plans</strong>
+                  <span>See expected cash demand and exact refill needed in one click.</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 2: DAILY PREDICTION & REFILL -->
+        <section id="view-predict" class="view">
+          <div class="card atm-banner" id="predict-atm-banner"></div>
+
+          <div class="two-col-layout">
+            <!-- Left: Simple Daily Inputs -->
+            <div class="card">
+              <div class="card-head">
+                <h2>Daily Forecast Inputs</h2>
+                <span class="badge badge-neutral" id="predict-history-badge">Checking history...</span>
+              </div>
+              <p class="muted small-mb">Enter today's operational values. Past withdrawal history is pulled automatically from this ATM's log.</p>
+
+              <form id="predict-form" class="form-stack">
+                <div class="form-row">
+                  <div class="field">
+                    <label for="forecast_date">Forecast Date</label>
+                    <input type="date" id="forecast_date" required />
+                    <span class="hint">The day you want to predict cash demand for.</span>
+                  </div>
+                  <div class="field">
+                    <label for="predict_current_cash">Cash Currently Inside ATM (₹)</label>
+                    <input type="number" id="predict_current_cash" min="0" step="100" required />
+                    <span class="hint" id="capacity-hint">Capacity limit: ₹20,00,000</span>
+                  </div>
+                </div>
+
+                <div class="field" id="yesterday-quick-wrap">
+                  <label for="yesterday_withdrawal">Previous Day Total Withdrawal (₹) <span class="opt-tag">Optional quick entry</span></label>
+                  <input type="number" id="yesterday_withdrawal" min="0" step="100" placeholder="Enter if not logged yet" />
+                  <span class="hint" id="yesterday-hint">Automatically saved to this ATM's daily withdrawal log.</span>
+                </div>
+
+                <details class="policy-details">
+                  <summary>Refill Policy Settings</summary>
+                  <div class="form-row mt-12">
+                    <div class="field">
+                      <label for="predict_safety_reserve">Safety Cash Buffer (₹)</label>
+                      <input type="number" id="predict_safety_reserve" min="0" step="1000" required />
+                      <span class="hint">Minimum reserve kept on hand to avoid running dry.</span>
+                    </div>
+                    <div class="field">
+                      <label for="predict_coverage_days">Coverage Target (Days)</label>
+                      <input type="number" id="predict_coverage_days" min="0.5" max="30" step="0.5" required />
+                      <span class="hint">Days of expected demand to hold before refilling.</span>
+                    </div>
+                  </div>
+                </details>
+
+                <button type="submit" class="btn btn-primary btn-lg" id="run-predict-btn">
+                  Predict Cash &amp; Refill Plan
+                </button>
+              </form>
+
+              <div class="quality-note" id="quality-note"></div>
+            </div>
+
+            <!-- Right: Decision Output -->
+            <div class="card decision-card" id="decision-card">
+              <div class="empty-state" id="decision-empty">
+                <div class="empty-icon">◷</div>
+                <h3>Ready to calculate</h3>
+                <p>Click <strong>Predict Cash &amp; Refill Plan</strong> to see tomorrow's expected withdrawals and recommended refill amount.</p>
+              </div>
+              <div id="decision-result" hidden></div>
+            </div>
+          </div>
+
+          <!-- 14-day Trend Chart -->
+          <div class="card mt-20">
+            <div class="card-head">
+              <div>
+                <h2>Recent 14-Day Withdrawal Trend</h2>
+                <p class="muted">Actual daily withdrawals recorded for this ATM alongside the forecasted day.</p>
+              </div>
+              <div class="chart-legend">
+                <span class="legend-item"><i class="swatch actual"></i>Recorded</span>
+                <span class="legend-item"><i class="swatch predicted"></i>Forecast</span>
+              </div>
+            </div>
+            <div id="trend-chart" class="chart-container"></div>
+          </div>
+        </section>
+
+        <!-- VIEW 3: DAILY WITHDRAWAL LOG -->
+        <section id="view-history" class="view">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2>Log Daily Withdrawal</h2>
+                <p class="muted">Record the total cash withdrawn on a given day. Every entry updates future forecasts automatically.</p>
+              </div>
+              <div class="btn-group">
+                <button class="btn btn-secondary btn-sm" id="import-csv-btn" type="button">Import CSV</button>
+                <button class="btn btn-secondary btn-sm" id="export-csv-btn" type="button">Export CSV</button>
+                <input type="file" id="import-csv-file" accept=".csv,.txt" hidden />
+              </div>
+            </div>
+
+            <form id="log-entry-form" class="inline-log-form">
+              <div class="field">
+                <label for="log_date">Date</label>
+                <input type="date" id="log_date" required />
+              </div>
+              <div class="field">
+                <label for="log_amount">Total Amount Withdrawn (₹)</label>
+                <input type="number" id="log_amount" min="0" step="100" placeholder="e.g. 645000" />
+              </div>
+              <div class="field checkbox-field">
+                <label class="checkbox-label">
+                  <input type="checkbox" id="log_no_record" />
+                  <span>ATM closed / no record</span>
+                </label>
+              </div>
+              <button type="submit" class="btn btn-primary">Save Entry</button>
+            </form>
+          </div>
+
+          <div class="card mt-20">
+            <div class="card-head">
+              <div>
+                <h2>Recorded History <span class="count-pill" id="history-count-pill">0 days</span></h2>
+                <p class="muted" id="history-atm-label"></p>
+              </div>
+              <button class="btn btn-ghost-danger btn-sm" id="clear-history-btn" type="button">Clear History</button>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Day</th>
+                    <th class="num">Amount Withdrawn (₹)</th>
+                    <th>Status</th>
+                    <th class="actions-col">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="history-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 4: MOUNT / REGISTER ATM -->
+        <section id="view-register" class="view">
+          <div class="two-col-layout register-layout">
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <h2 id="register-form-title">Mount a New ATM</h2>
+                  <p class="muted">Register an ATM profile once, then run daily cash predictions in seconds.</p>
+                </div>
+                <button class="btn btn-secondary btn-sm" id="new-atm-mode-btn" type="button" hidden>Switch to New ATM</button>
+              </div>
+
+              <form id="register-form" class="form-stack">
+                <input type="hidden" id="reg_edit_id" />
+
+                <div class="form-row">
+                  <div class="field">
+                    <label for="reg_name">ATM Name</label>
+                    <input type="text" id="reg_name" placeholder="e.g. Anna Nagar Branch ATM" required />
+                  </div>
+                  <div class="field">
+                    <label for="reg_code">ATM ID / Code</label>
+                    <input type="text" id="reg_code" placeholder="e.g. ATM-CHN-002" required />
+                  </div>
+                </div>
+
+                <div class="field">
+                  <label for="reg_location">Location / Branch</label>
+                  <input type="text" id="reg_location" placeholder="e.g. 2nd Avenue, Anna Nagar, Chennai" required />
+                </div>
+
+                <div class="form-row">
+                  <div class="field">
+                    <label for="reg_capacity">Cash Capacity (₹)</label>
+                    <input type="number" id="reg_capacity" min="10000" step="10000" value="2000000" required />
+                    <span class="hint">Maximum cash the ATM vault can hold.</span>
+                  </div>
+                  <div class="field">
+                    <label for="reg_current_cash">Current Cash Inside (₹)</label>
+                    <input type="number" id="reg_current_cash" min="0" step="1000" value="500000" required />
+                  </div>
+                </div>
+
+                <div class="form-row">
+                  <div class="field">
+                    <label for="reg_safety_reserve">Safety Cash Buffer (₹)</label>
+                    <input type="number" id="reg_safety_reserve" min="0" step="1000" value="200000" required />
+                  </div>
+                  <div class="field">
+                    <label for="reg_coverage_days">Refill Coverage (Days)</label>
+                    <input type="number" id="reg_coverage_days" min="0.5" max="30" step="0.5" value="2" required />
+                  </div>
+                </div>
+
+                <div class="field" id="starter-history-wrap">
+                  <label>Starting Withdrawal History</label>
+                  <div class="radio-cards">
+                    <label class="radio-card">
+                      <input type="radio" name="starter_history" value="empty" checked />
+                      <div>
+                        <strong>Start fresh</strong>
+                        <span>Get baseline estimates today and build accuracy as you log daily totals.</span>
+                      </div>
+                    </label>
+                    <label class="radio-card">
+                      <input type="radio" name="starter_history" value="sample" />
+                      <div>
+                        <strong>Load Mount Road sample data</strong>
+                        <span>Pre-load 35 days of real historical withdrawals for testing.</span>
+                      </div>
+                    </label>
+                  </div>
+                </div>
+
+                <div class="btn-group mt-8">
+                  <button type="submit" class="btn btn-primary btn-lg" id="reg-submit-btn">Mount ATM</button>
+                  <button type="button" class="btn btn-ghost-danger" id="reg-delete-btn" hidden>Remove ATM</button>
+                </div>
+              </form>
+            </div>
+
+            <div class="card">
+              <h2>Your Mounted ATMs</h2>
+              <p class="muted small-mb">Click Edit to update cash limits, safety buffer, or location details.</p>
+              <div id="registered-atm-list" class="atm-list"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 5: ACCURACY & GUIDE -->
+        <section id="view-insights" class="view">
+          <div class="kpi-grid" id="insights-kpis"></div>
+
+          <div class="two-col-layout mt-20">
+            <div class="card">
+              <h2>Refill Policy Comparison (245 Test Days)</h2>
+              <p class="muted small-mb">Total operational cost including delivery trips, cash holding cost, and shortage penalties.</p>
+              <div id="policy-bars"></div>
+            </div>
+
+            <div class="card">
+              <h2>Forecast Accuracy Comparison</h2>
+              <p class="muted small-mb">Lower average daily error means more accurate cash planning (274 validation days).</p>
+              <div id="model-bars"></div>
+            </div>
+          </div>
+
+          <div class="two-col-layout mt-20">
+            <div class="card">
+              <h2>What Influences Daily Cash Demand?</h2>
+              <p class="muted small-mb">Main patterns captured by the trained forecasting engine.</p>
+              <div id="drivers-list"></div>
+            </div>
+
+            <div class="card">
+              <h2>Dataset &amp; Validation Summary</h2>
+              <div id="dataset-summary"></div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- Modal -->
+  <div id="modal-overlay" class="modal-overlay" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <h3 id="modal-title">Confirm Action</h3>
+      <p id="modal-body" class="muted"></p>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" id="modal-cancel">Cancel</button>
+        <button type="button" class="btn btn-primary" id="modal-confirm">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

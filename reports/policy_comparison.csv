@@ -1,0 +1,4 @@
+policy,days,replenishment_events,stockout_days,total_unmet_demand,average_closing_cash,total_replenished_cash,average_refill_amount,delivery_cost,holding_cost,shortage_cost,total_operational_cost
+forecast,245,240,28,2620148.71,232505.47,143500110.83,597917.13,240000,9363.92,262014.87,511378.79
+fixed,245,81,17,3019800.0,845502.86,143558400.0,1772325.93,81000,34051.76,301980.0,417031.76
+intelligent,245,164,0,0.0,1222889.8,149427800.0,911145.12,164000,49250.63,0.0,213250.63

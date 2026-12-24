@@ -1,0 +1,15 @@
+
+venv/
+.venv/
+.git/
+__pycache__/
+.pytest_cache/
+*.pyc
+
+data/
+reports/
+notebooks/
+
+.env
+.env.*
+*.log
