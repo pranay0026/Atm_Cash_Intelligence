@@ -3,11 +3,23 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
 
 from src.replenishment.replenishment_engine import intelligent_replenishment
 
+from .auth import (
+    auth_middleware,
+    check_login_rate_limit,
+    clear_failed_logins,
+    clear_session_cookie,
+    get_authenticated_user,
+    is_auth_enabled,
+    record_failed_login,
+    set_session_cookie,
+    verify_credentials,
+)
 from .model_loader import load_model
 from .operations_service import (
     DailyForecastRequest,
@@ -53,12 +65,19 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+app.middleware("http")(auth_middleware)
+
 if STATIC_DIR.is_dir():
     app.mount(
         "/static",
         StaticFiles(directory=str(STATIC_DIR)),
         name="static",
     )
+
+
+class LoginRequest(BaseModel):
+    username: str
+    password: str
 
 
 def _serve_frontend():
@@ -69,6 +88,59 @@ def _serve_frontend():
             detail="Frontend application not found",
         )
     return FileResponse(dashboard_path, media_type="text/html")
+
+
+# Login page
+@app.get("/login", include_in_schema=False)
+def login_page(request: Request):
+    if not is_auth_enabled() or get_authenticated_user(request):
+        return RedirectResponse(url="/", status_code=302)
+    login_path = FRONTEND_DIR / "login.html"
+    if not login_path.is_file():
+        raise HTTPException(status_code=404, detail="Login page not found")
+    return FileResponse(login_path, media_type="text/html")
+
+
+# Sign in endpoint
+@app.post("/api/login", include_in_schema=False)
+def login(payload: LoginRequest, request: Request):
+    if not is_auth_enabled():
+        return {"authenticated": True, "auth_enabled": False}
+
+    if not check_login_rate_limit(request):
+        raise HTTPException(
+            status_code=429,
+            detail="Too many failed login attempts. Please wait 1 minute.",
+        )
+
+    if not verify_credentials(payload.username, payload.password):
+        record_failed_login(request)
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid User ID or password.",
+        )
+
+    clear_failed_logins(request)
+    response = JSONResponse({"authenticated": True, "username": payload.username})
+    set_session_cookie(response, request, payload.username)
+    return response
+
+
+# Sign out endpoint
+@app.post("/api/logout", include_in_schema=False)
+def logout(request: Request):
+    response = JSONResponse({"authenticated": False})
+    clear_session_cookie(response, request)
+    return response
+
+
+# Current session info
+@app.get("/api/me", include_in_schema=False)
+def current_user(request: Request):
+    if not is_auth_enabled():
+        return {"auth_enabled": False, "username": None}
+    user = getattr(request.state, "user", None) or get_authenticated_user(request)
+    return {"auth_enabled": True, "username": user}
 
 
 # Home endpoint serves the ATM Operations Console

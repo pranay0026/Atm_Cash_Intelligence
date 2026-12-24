@@ -36,8 +36,19 @@ gcloud run deploy atm-cash-intelligence `
   --source . `
   --region asia-south1 `
   --project ml-monitoring-pranay-2026 `
-  --allow-unauthenticated
+  --allow-unauthenticated `
+  --max-instances 1 `
+  --set-env-vars "APP_USERNAME=<USER_ID>,APP_PASSWORD=<PASSWORD>,APP_SESSION_SECRET=<RANDOM_HEX>"
 ```
+
+### Access Protection (Environment Variables)
+
+Never commit credentials to Git. When `APP_USERNAME` and `APP_PASSWORD` are set, `src/api/auth.py` protects the web console, `/static/app.js`, `/docs`, and all prediction endpoints (`/api/*`, `/predict`, `/recommend-replenishment`) behind a signed `HttpOnly` session cookie (and also accepts HTTP Basic Auth for API scripts). Only `/health`, `/login`, `/api/login`, `/api/logout`, and `/static/styles.css` remain public.
+
+- **`APP_USERNAME`** — Authorized login User ID
+- **`APP_PASSWORD`** — Authorized login password
+- **`APP_SESSION_SECRET`** — Random hex string used to sign session cookies consistently across container restarts
+- **`--max-instances 1`** — Caps scaling to keep Cloud Run credit usage tightly bounded
 
 ### What Is Included in the Container
 

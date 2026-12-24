@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sign In — ATM Cash Intelligence</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+  <style>
+    body {
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+      background:
+        radial-gradient(circle at 20% 20%, rgba(37, 99, 235, 0.14), transparent 42%),
+        radial-gradient(circle at 80% 80%, rgba(15, 23, 42, 0.12), transparent 45%),
+        #0f172a;
+    }
+    .login-card {
+      width: 100%;
+      max-width: 410px;
+      background: #ffffff;
+      border-radius: 16px;
+      padding: 32px 28px;
+      box-shadow: 0 24px 56px rgba(2, 6, 23, 0.42);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .login-brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+    .login-brand h1 {
+      margin: 0;
+      font-size: 19px;
+      font-weight: 800;
+      color: #0f172a;
+      letter-spacing: -0.02em;
+    }
+    .login-brand p {
+      margin: 2px 0 0;
+      font-size: 12.5px;
+      color: #64748b;
+    }
+    .login-error {
+      margin-bottom: 14px;
+      padding: 10px 12px;
+      border-radius: 9px;
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      color: #991b1b;
+      font-size: 13px;
+      font-weight: 500;
+    }
+    .login-footer {
+      margin-top: 18px;
+      text-align: center;
+      font-size: 12px;
+      color: #64748b;
+    }
+  </style>
+</head>
+<body>
+  <main class="login-card">
+    <div class="login-brand">
+      <div class="brand-mark" aria-hidden="true">₹</div>
+      <div>
+        <h1>ATM Cash Intelligence</h1>
+        <p>Authorized Operations Access</p>
+      </div>
+    </div>
+
+    <div id="login-error" class="login-error" hidden></div>
+
+    <form id="login-form" class="form-stack" autocomplete="on">
+      <div class="field">
+        <label for="username">User ID</label>
+        <input
+          type="text"
+          id="username"
+          name="username"
+          placeholder="Enter your User ID"
+          autocomplete="username"
+          required
+          autofocus
+        />
+      </div>
+
+      <div class="field">
+        <label for="password">Password</label>
+        <input
+          type="password"
+          id="password"
+          name="password"
+          placeholder="Enter your password"
+          autocomplete="current-password"
+          required
+        />
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-lg mt-8" id="login-btn" style="width:100%">
+        Sign In
+      </button>
+    </form>
+
+    <div class="login-footer">
+      Protected deployment · Sign in to access forecasts &amp; ATM controls
+    </div>
+  </main>
+
+  <script>
+    const form = document.getElementById("login-form");
+    const errBox = document.getElementById("login-error");
+    const btn = document.getElementById("login-btn");
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      errBox.hidden = true;
+      btn.disabled = true;
+      btn.textContent = "Signing in...";
+
+      try {
+        const res = await fetch("/api/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            username: document.getElementById("username").value.trim(),
+            password: document.getElementById("password").value,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.detail || "Invalid User ID or password.");
+        }
+        window.location.href = "/";
+      } catch (err) {
+        errBox.textContent = err.message;
+        errBox.hidden = false;
+        btn.disabled = false;
+        btn.textContent = "Sign In";
+      }
+    });
+  </script>
+</body>
+</html>

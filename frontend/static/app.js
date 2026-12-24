@@ -135,6 +135,10 @@
 
   async function apiGet(path) {
     const res = await fetch(path);
+    if (res.status === 401) {
+      window.location.href = "/login";
+      throw new Error("Session expired. Redirecting to sign in...");
+    }
     const data = await res.json();
     if (!res.ok) throw new Error(data.detail || "Request failed");
     return data;
@@ -146,6 +150,10 @@
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     });
+    if (res.status === 401) {
+      window.location.href = "/login";
+      throw new Error("Session expired. Redirecting to sign in...");
+    }
     const data = await res.json();
     if (!res.ok) {
       const msg = Array.isArray(data.detail)
@@ -1226,6 +1234,27 @@
 
   async function init() {
     bindEvents();
+
+    const logoutBtn = $("logout-btn");
+    if (logoutBtn) {
+      logoutBtn.onclick = async () => {
+        try {
+          await fetch("/api/logout", { method: "POST" });
+        } finally {
+          window.location.href = "/login";
+        }
+      };
+    }
+
+    try {
+      const me = await apiGet("/api/me");
+      if (me && me.auth_enabled && me.username) {
+        $("user-name").textContent = me.username;
+        $("user-row").hidden = false;
+      }
+    } catch {
+      // Ignore if unreachable; health check below surfaces status
+    }
 
     // Check API health
     try {
